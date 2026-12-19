@@ -36,6 +36,9 @@ SKIN_CHANGER_ROLE_IDS = {
 MOBILE_SKIN_CHANGER_ROLE_IDS = {
     x.strip() for x in os.getenv("MOBILE_SKIN_CHANGER_ROLE_IDS", "").split(",") if x.strip()
 }
+HOOD_CUSTOMS_ROLE_IDS = {
+    x.strip() for x in os.getenv("HOOD_CUSTOMS_ROLE_IDS", "").split(",") if x.strip()
+}
 OWNER_ROLE_IDS = {
     x.strip() for x in os.getenv("OWNER_ROLE_IDS", "").split(",") if x.strip()
 }
@@ -50,13 +53,13 @@ PAYLOAD_MAIN_FILE = Path("payload.lua")
 PAYLOAD_MOBILE_FILE = Path("payload_mobile.lua")
 PAYLOAD_SKIN_CHANGER_FILE = Path("payload_skin_changer.lua")
 PAYLOAD_MOBILE_SKIN_CHANGER_FILE = Path("payload_mobile_skin_changer.lua")
+PAYLOAD_HOOD_CUSTOMS_FILE = Path("payload_hood_customs.lua")
 
 GREEN_PINK_GIF_URL = (
     "https://media.giphy.com/media/v1.Y2lkPTc5MGI3NjExN2tldng3d3E3ZzljZnZnNzI1MXRmdWgzemhoMzAwbWRtdWg0d3NnMiZlcD12MV9naWZzX3JlbGF0ZWQmY3Q9Zw/LKPKf7kxekg3Wflogg/giphy.gif"
 )
 # panel (main panel + category menus) gif
-# built from the id at the end of the giphy page link (not opened/tested from here)
-PANEL_CUTE_GIF_URL = "https://media.giphy.com/media/9pVU9mDqNTTN1VQRLb/giphy.gif"
+PANEL_CUTE_GIF_URL = "https://i.pinimg.com/originals/27/37/23/2737235fbb3640ab39cfeb67a2fa493c.gif"
 TICKET_GIF_URL = (
     "https://media.giphy.com/media/v1.Y2lkPWVjZjA1ZTQ3dnd6dHBjaW5xMjkycHBxNGxiMWliOXE3aXB2OTB1bGg4enFyanFudSZlcD12MV9naWZzX3NlYXJjaCZjdD1n/lOHtcYgw3aYmfrgSo4/giphy.gif"
 )
@@ -65,8 +68,15 @@ GREEN_PINK_COLOR = discord.Color.from_rgb(255, 110, 199)
 GREEN_ACCENT_COLOR = discord.Color.from_rgb(80, 235, 155)
 PINK_COLOR = discord.Color.from_rgb(255, 110, 199)       # hot pink
 PINK_SOFT_COLOR = discord.Color.from_rgb(255, 165, 222)  # soft pink
+WHITE_COLOR = discord.Color.from_rgb(255, 255, 255)
 PURPLE_COLOR = GREEN_PINK_COLOR
 SWAN_COLOR = GREEN_PINK_COLOR
+
+# custom emojis for the panel buttons (the id is what matters, the name can be anything)
+# if any of these are animated emojis, add animated=True
+EMOJI_MAIN = discord.PartialEmoji(name="ella_main", id=1583474612182978630)
+EMOJI_SKIN = discord.PartialEmoji(name="ella_skin", id=1583474597716561921)
+EMOJI_HOOD = discord.PartialEmoji(name="ella_hood", id=1583474567559778405)
 
 
 def _hash_password(password: str, salt: str | None = None) -> tuple[str, str]:
@@ -666,6 +676,8 @@ async def get_loader(request: Request):
         target_payload = PAYLOAD_SKIN_CHANGER_FILE
     elif variant == "mobile_skin":
         target_payload = PAYLOAD_MOBILE_SKIN_CHANGER_FILE
+    elif variant == "hood_customs":
+        target_payload = PAYLOAD_HOOD_CUSTOMS_FILE
     else:
         target_payload = PAYLOAD_MAIN_FILE
     if not target_payload.exists():
@@ -873,6 +885,7 @@ class ScriptBot(discord.Client):
         self.add_view(SnowCategoryMenuView(variant="mobile"))
         self.add_view(SnowCategoryMenuView(variant="skin_changer"))
         self.add_view(SnowCategoryMenuView(variant="mobile_skin"))
+        self.add_view(SnowCategoryMenuView(variant="hood_customs"))
         self.add_view(LogActionView())
         self.add_view(TicketPanelView())
         self.add_view(TicketControlView())
@@ -883,7 +896,7 @@ bot = ScriptBot()
 
 
 def _sync_access_from_db() -> None:
-    global OWNER_IDS, OWNER_ROLE_IDS, PANEL_ROLE_IDS, MOBILE_ROLE_IDS, SKIN_CHANGER_ROLE_IDS, MOBILE_SKIN_CHANGER_ROLE_IDS
+    global OWNER_IDS, OWNER_ROLE_IDS, PANEL_ROLE_IDS, MOBILE_ROLE_IDS, SKIN_CHANGER_ROLE_IDS, MOBILE_SKIN_CHANGER_ROLE_IDS, HOOD_CUSTOMS_ROLE_IDS
     saved = db.get("access")
     if not isinstance(saved, dict):
         return
@@ -899,6 +912,8 @@ def _sync_access_from_db() -> None:
         SKIN_CHANGER_ROLE_IDS = {str(x).strip() for x in saved.get("skin_changer_role_ids", []) if str(x).strip()}
     if "mobile_skin_role_ids" in saved:
         MOBILE_SKIN_CHANGER_ROLE_IDS = {str(x).strip() for x in saved.get("mobile_skin_role_ids", []) if str(x).strip()}
+    if "hood_customs_role_ids" in saved:
+        HOOD_CUSTOMS_ROLE_IDS = {str(x).strip() for x in saved.get("hood_customs_role_ids", []) if str(x).strip()}
 
 
 def _save_access_to_db() -> None:
@@ -909,6 +924,7 @@ def _save_access_to_db() -> None:
         "mobile_role_ids": sorted(MOBILE_ROLE_IDS),
         "skin_changer_role_ids": sorted(SKIN_CHANGER_ROLE_IDS),
         "mobile_skin_role_ids": sorted(MOBILE_SKIN_CHANGER_ROLE_IDS),
+        "hood_customs_role_ids": sorted(HOOD_CUSTOMS_ROLE_IDS),
     }
     save_db(db)
 
@@ -940,6 +956,8 @@ def _normalize_variant(variant: str | None) -> str:
         return "skin_changer"
     if v in ("mobile_skin", "mobile_skin_changer", "mobileskin"):
         return "mobile_skin"
+    if v in ("hood_customs", "hood_custom", "hc", "hood"):
+        return "hood_customs"
     return "main"
 
 
@@ -955,6 +973,8 @@ def has_variant_access(user: discord.abc.User, variant: str = "main") -> bool:
         target_roles = SKIN_CHANGER_ROLE_IDS
     elif v == "mobile_skin":
         target_roles = MOBILE_SKIN_CHANGER_ROLE_IDS
+    elif v == "hood_customs":
+        target_roles = HOOD_CUSTOMS_ROLE_IDS
     else:
         target_roles = PANEL_ROLE_IDS
 
@@ -1207,7 +1227,7 @@ def build_panel_embed(
             "- 🩷 register  ˖  🎀 get key ˖ 🌸 get script ˖ 💗 reset hwid\n\n"
             "⊹₊˚‧︵‿₊୨୧₊‿︵‧˚₊⊹"
         ),
-        color=PINK_COLOR,
+        color=WHITE_COLOR,
     )
     embed.set_image(url=PANEL_CUTE_GIF_URL)
     return embed
@@ -1219,6 +1239,7 @@ def build_category_menu_embed(variant: str = "main") -> discord.Embed:
         "mobile": "mobile main",
         "skin_changer": "skin changer",
         "mobile_skin": "mobile skin",
+        "hood_customs": "hood customs",
         "main": "main",
     }
     label = label_map[v]
@@ -1352,6 +1373,7 @@ class GetScriptAuthModal(discord.ui.Modal):
             "mobile": "get mobile script // verify",
             "skin_changer": "get skin changer script // verify",
             "mobile_skin": "get mobile skin script // verify",
+            "hood_customs": "get hood customs script // verify",
             "main": "get script // verify",
         }
         super().__init__(title=title_map[self.variant])
@@ -1378,6 +1400,7 @@ class GetScriptAuthModal(discord.ui.Modal):
             "mobile": "mobile main",
             "skin_changer": "skin changer",
             "mobile_skin": "mobile skin",
+            "hood_customs": "hood customs",
             "main": "main",
         }
         snippet = _build_loader_snippet(submitted_key, uname, variant=self.variant)
@@ -1462,6 +1485,7 @@ class SnowCategoryMenuView(discord.ui.View):
             "mobile": "snow_menu_mobile",
             "skin_changer": "snow_menu_skin_changer",
             "mobile_skin": "snow_menu_mobile_skin",
+            "hood_customs": "snow_menu_hood_customs",
             "main": "snow_menu_main",
         }
         prefix = prefix_map[self.variant]
@@ -1509,25 +1533,20 @@ class SnowPanelView(discord.ui.View):
             return False
         return True
 
-    @discord.ui.button(label="🩷 main script", style=discord.ButtonStyle.secondary, custom_id="snow_panel_cat_main")
+    @discord.ui.button(label="main script", emoji=EMOJI_MAIN, style=discord.ButtonStyle.secondary, custom_id="snow_panel_cat_main")
     async def main_cat_btn(self, interaction: discord.Interaction, button: discord.ui.Button):
         if await self._ensure_variant_allowed(interaction, "main"):
             await interaction.response.send_message(embed=build_category_menu_embed("main"), view=SnowCategoryMenuView("main"), ephemeral=True)
 
-    @discord.ui.button(label="🎀 mobile main", style=discord.ButtonStyle.secondary, custom_id="snow_panel_cat_mobile_main")
-    async def mobile_main_cat_btn(self, interaction: discord.Interaction, button: discord.ui.Button):
-        if await self._ensure_variant_allowed(interaction, "mobile"):
-            await interaction.response.send_message(embed=build_category_menu_embed("mobile"), view=SnowCategoryMenuView("mobile"), ephemeral=True)
-
-    @discord.ui.button(label="🌸 skin changer", style=discord.ButtonStyle.secondary, custom_id="snow_panel_cat_skin_changer")
+    @discord.ui.button(label="skin changer", emoji=EMOJI_SKIN, style=discord.ButtonStyle.secondary, custom_id="snow_panel_cat_skin_changer")
     async def skin_changer_cat_btn(self, interaction: discord.Interaction, button: discord.ui.Button):
         if await self._ensure_variant_allowed(interaction, "skin_changer"):
             await interaction.response.send_message(embed=build_category_menu_embed("skin_changer"), view=SnowCategoryMenuView("skin_changer"), ephemeral=True)
 
-    @discord.ui.button(label="💗 mobile skin", style=discord.ButtonStyle.secondary, custom_id="snow_panel_cat_mobile_skin")
-    async def mobile_skin_cat_btn(self, interaction: discord.Interaction, button: discord.ui.Button):
-        if await self._ensure_variant_allowed(interaction, "mobile_skin"):
-            await interaction.response.send_message(embed=build_category_menu_embed("mobile_skin"), view=SnowCategoryMenuView("mobile_skin"), ephemeral=True)
+    @discord.ui.button(label="hood customs", emoji=EMOJI_HOOD, style=discord.ButtonStyle.secondary, custom_id="snow_panel_cat_hood_customs")
+    async def hood_customs_cat_btn(self, interaction: discord.Interaction, button: discord.ui.Button):
+        if await self._ensure_variant_allowed(interaction, "hood_customs"):
+            await interaction.response.send_message(embed=build_category_menu_embed("hood_customs"), view=SnowCategoryMenuView("hood_customs"), ephemeral=True)
 
 
 VIDEO_EXTS = (".mp4", ".mov", ".webm", ".mkv", ".m4v")
@@ -1596,12 +1615,13 @@ def _resolve_role_ids(raw: str | None, guild: discord.Guild | None) -> set[str]:
     return parsed
 
 
-@bot.tree.command(name="panel", description="post the ella pink panel and configure access roles/owners")
+@bot.tree.command(name="panel", description="post the ella panel and configure access roles/owners")
 @app_commands.describe(
     main_script_access="role id(s), mention(s), or role name(s) for main script",
     mobile_access="role id(s), mention(s), or role name(s) for mobile main script",
     skin_access="role id(s), mention(s), or role name(s) for skin changer",
     mobile_skin_access="role id(s), mention(s), or role name(s) for mobile skin changer",
+    hood_customs_access="role id(s), mention(s), or role name(s) for hood customs",
     owner_id="owner user id(s) or mention(s)",
     owner_role="owner role id(s), mention(s), or role name(s)",
     video="optional video file to post with the panel (pick it from your files)",
@@ -1612,6 +1632,7 @@ async def panel_cmd(
     mobile_access: str | None = None,
     skin_access: str | None = None,
     mobile_skin_access: str | None = None,
+    hood_customs_access: str | None = None,
     owner_id: str | None = None,
     owner_role: str | None = None,
     video: discord.Attachment | None = None,
@@ -1625,7 +1646,7 @@ async def panel_cmd(
             await interaction.response.send_message(video_err, ephemeral=True)
             return
 
-    global OWNER_IDS, OWNER_ROLE_IDS, PANEL_ROLE_IDS, MOBILE_ROLE_IDS, SKIN_CHANGER_ROLE_IDS, MOBILE_SKIN_CHANGER_ROLE_IDS
+    global OWNER_IDS, OWNER_ROLE_IDS, PANEL_ROLE_IDS, MOBILE_ROLE_IDS, SKIN_CHANGER_ROLE_IDS, MOBILE_SKIN_CHANGER_ROLE_IDS, HOOD_CUSTOMS_ROLE_IDS
     if owner_id is not None:
         OWNER_IDS = _parse_id_tokens(owner_id)
     if owner_role is not None:
@@ -1638,6 +1659,8 @@ async def panel_cmd(
         SKIN_CHANGER_ROLE_IDS = _resolve_role_ids(skin_access, interaction.guild)
     if mobile_skin_access is not None:
         MOBILE_SKIN_CHANGER_ROLE_IDS = _resolve_role_ids(mobile_skin_access, interaction.guild)
+    if hood_customs_access is not None:
+        HOOD_CUSTOMS_ROLE_IDS = _resolve_role_ids(hood_customs_access, interaction.guild)
     _save_access_to_db()
 
     if video is not None:
@@ -1653,7 +1676,7 @@ async def panel_cmd(
     await interaction.response.send_message(embed=build_panel_embed(), view=SnowPanelView())
 
 
-@bot.tree.command(name="setpanelaccess", description="configure owner id, main role id, mobile role id, skin changer roles, and owner role")
+@bot.tree.command(name="setpanelaccess", description="configure owner id, main role id, mobile role id, skin changer roles, hood customs role, and owner role")
 async def setpanelaccess_cmd(
     interaction: discord.Interaction,
     owner_ids: str | None = None,
@@ -1661,12 +1684,13 @@ async def setpanelaccess_cmd(
     mobile_role_ids: str | None = None,
     skin_changer_role_ids: str | None = None,
     mobile_skin_role_ids: str | None = None,
+    hood_customs_role_ids: str | None = None,
     owner_role_ids: str | None = None,
 ):
     if not is_staff(interaction):
         await interaction.response.send_message("only an owner or server administrator can change panel access.", ephemeral=True)
         return
-    global OWNER_IDS, PANEL_ROLE_IDS, MOBILE_ROLE_IDS, SKIN_CHANGER_ROLE_IDS, MOBILE_SKIN_CHANGER_ROLE_IDS, OWNER_ROLE_IDS
+    global OWNER_IDS, PANEL_ROLE_IDS, MOBILE_ROLE_IDS, SKIN_CHANGER_ROLE_IDS, MOBILE_SKIN_CHANGER_ROLE_IDS, HOOD_CUSTOMS_ROLE_IDS, OWNER_ROLE_IDS
     if owner_ids is not None:
         OWNER_IDS = _parse_id_tokens(owner_ids)
     if allowed_role_ids is not None:
@@ -1677,6 +1701,8 @@ async def setpanelaccess_cmd(
         SKIN_CHANGER_ROLE_IDS = _parse_id_tokens(skin_changer_role_ids)
     if mobile_skin_role_ids is not None:
         MOBILE_SKIN_CHANGER_ROLE_IDS = _parse_id_tokens(mobile_skin_role_ids)
+    if hood_customs_role_ids is not None:
+        HOOD_CUSTOMS_ROLE_IDS = _parse_id_tokens(hood_customs_role_ids)
     if owner_role_ids is not None:
         OWNER_ROLE_IDS = _parse_id_tokens(owner_role_ids)
     _save_access_to_db()
@@ -1688,6 +1714,7 @@ async def setpanelaccess_cmd(
             f"mobile role id {_fmt_bracket_ids(MOBILE_ROLE_IDS, mention_role=True)}\n"
             f"skin changer role id {_fmt_bracket_ids(SKIN_CHANGER_ROLE_IDS, mention_role=True)}\n"
             f"mobile skin role id {_fmt_bracket_ids(MOBILE_SKIN_CHANGER_ROLE_IDS, mention_role=True)}\n"
+            f"hood customs role id {_fmt_bracket_ids(HOOD_CUSTOMS_ROLE_IDS, mention_role=True)}\n"
             f"owner role {_fmt_bracket_ids(OWNER_ROLE_IDS, mention_role=True)}"
         ),
         ephemeral=True,
@@ -1778,7 +1805,7 @@ class CreateTicketModal(discord.ui.Modal, title="create a ticket"):
         if guild.me:
             overwrites[guild.me] = discord.PermissionOverwrite(view_channel=True, send_messages=True, manage_channels=True, manage_messages=True, read_message_history=True)
 
-        staff_role_pool = PANEL_ROLE_IDS | MOBILE_ROLE_IDS | SKIN_CHANGER_ROLE_IDS | MOBILE_SKIN_CHANGER_ROLE_IDS | OWNER_ROLE_IDS
+        staff_role_pool = PANEL_ROLE_IDS | MOBILE_ROLE_IDS | SKIN_CHANGER_ROLE_IDS | MOBILE_SKIN_CHANGER_ROLE_IDS | HOOD_CUSTOMS_ROLE_IDS | OWNER_ROLE_IDS
         for rid in staff_role_pool:
             if rid.isdigit():
                 role = guild.get_role(int(rid))
